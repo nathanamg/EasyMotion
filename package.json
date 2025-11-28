@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:single": "vite build && node scripts/embed.cjs",
+    "deploy:docs": "vite build && node scripts/to-docs.cjs",
     "preview": "vite preview"
   },
   "dependencies": {

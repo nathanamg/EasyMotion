@@ -122,13 +122,62 @@ const App = () => {
       try {
         const json = JSON.parse(e.target?.result as string);
         if (json.groups && Array.isArray(json.groups) && json.activeGroupId) {
-            setProject(json);
-            if (!json.groups.find((g: any) => g.id === json.activeGroupId)) {
-                setProject(prev => ({ ...prev, activeGroupId: json.groups[0].id }));
-            }
-        } else {
-            alert("无效的项目文件 (Invalid Project File)");
+          setProject(json);
+          if (!json.groups.find((g: any) => g.id === json.activeGroupId)) {
+            setProject(prev => ({ ...prev, activeGroupId: json.groups[0].id }));
+          }
+          return;
         }
+
+        if (json.layers && Array.isArray(json.layers)) {
+          const groupId = `group-${Date.now()}`;
+          const toMs = (n: number) => Math.round(n * 1000);
+          const makeId = (pfx: string) => `${pfx}-${Math.random().toString(36).slice(2, 8)}`;
+          const tracks = json.layers.map((layer: any) => {
+            const trackId = makeId('track');
+            const props: any[] = [];
+            for (const prop of layer.props || []) {
+              const ease = Array.isArray(prop.ease) ? prop.ease : [0.25, 0.1, 0.25, 1.0];
+              const delay = toMs(prop.delay || 0);
+              const duration = toMs(prop.duration || 0);
+              const mv = prop.value || {};
+              const mn = String(mv.matchName || '');
+              const start = mv.start;
+              const end = mv.end;
+              const addProp = (type: 'opacity' | 'scale' | 'x' | 'y' | 'rotate', from: number, to: number) => {
+                props.push({ id: makeId('p'), type, from, to, delay, duration, bezier: ease });
+              };
+              if (mn.indexOf('Opacity') !== -1 && typeof start === 'number' && typeof end === 'number') {
+                addProp('opacity', start / 100, end / 100);
+                continue;
+              }
+              if (mn.indexOf('Scale') !== -1 && Array.isArray(start) && Array.isArray(end)) {
+                addProp('scale', (start[0] || 100) / 100, (end[0] || 100) / 100);
+                continue;
+              }
+              if (mn.indexOf('Position') !== -1 && Array.isArray(start) && Array.isArray(end)) {
+                if (typeof start[0] === 'number' && typeof end[0] === 'number') {
+                  addProp('x', start[0], end[0]);
+                }
+                if (typeof start[1] === 'number' && typeof end[1] === 'number') {
+                  addProp('y', start[1], end[1]);
+                }
+                continue;
+              }
+              if ((mn.indexOf('Rotate') !== -1 || mn.indexOf('Angle') !== -1) && typeof start === 'number' && typeof end === 'number') {
+                addProp('rotate', start, end);
+                continue;
+              }
+            }
+            return { id: trackId, name: layer.name || 'Layer', properties: props };
+          });
+
+          const newProject: ProjectState = { activeGroupId: groupId, groups: [{ id: groupId, name: json.compName || 'AE Spec', tracks }] };
+          setProject(newProject);
+          return;
+        }
+
+        alert('无效的项目文件 (Invalid Project File)');
       } catch (err) {
         console.error("Error parsing JSON", err);
         alert("文件读取失败 (Failed to read file)");
